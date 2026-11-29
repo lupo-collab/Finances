@@ -434,3 +434,20 @@ describe('investable wealth in the model', () => {
     expect(m.wealth.equity).toBeCloseTo(m.liquid.classes.equity, 9);
   });
 });
+
+describe('cash reserve', () => {
+  it('keeps a reserve out of the buy list and of investable wealth; the forecast rebalances to the plain buffer', async () => {
+    const { buildModel } = await import('../src/lib/model');
+    const { buildForecastInput, defaultForecastOptions } = await import('../src/lib/forecastInputs');
+    const base = buildModel(syntheticFinance());
+    const f = syntheticFinance();
+    f.liquidPortfolio.cash[1].valueEUR += 5000;
+    f.targets.cashReserve = { amountEUR: 5000, text: 'held for a dip', date: '2030-06-30', src: 'stated' };
+    const m = buildModel(f);
+    expect(m.reserveEUR).toBe(5000);
+    expect(m.cashAboveBuffer).toBeCloseTo(base.cashAboveBuffer, 9);
+    expect(m.targetVals.investable).toBeCloseTo(base.targetVals.investable, 9);
+    expect(m.plan.total).toBeCloseTo(base.plan.total, 9);
+    expect(buildForecastInput(f, m, defaultForecastOptions(f)).input.target.bufferEUR).toBe(f.targets.cashBufferEUR);
+  });
+});

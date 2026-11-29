@@ -17,6 +17,7 @@ export function Plan() {
   const [amount, setAmount] = useState<number | null>(null);
   const [minOrder, setMinOrder] = useState(m.minOrderEUR);
   const [copied, setCopied] = useState('');
+  const cashLabel = m.reserveEUR > 0 ? 'Cash (buffer + reserve)' : 'Cash (buffer)';
 
   // Investable wealth, optionally with the managed funds sold (proceeds after the tax upper bound land as cash)
   const base = useMemo(() => {
@@ -42,7 +43,7 @@ export function Plan() {
     grid: { left: 60, right: 14, top: 34, bottom: 24 },
     legend: { top: 0, left: 0 },
     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: (v: number) => eur(v) },
-    xAxis: { type: 'category', data: ASSET_CLASSES.map((c) => (c === 'other' ? 'Other (cap)' : c === 'cash' ? 'Cash (buffer)' : CLASS_LABEL[c])) },
+    xAxis: { type: 'category', data: ASSET_CLASSES.map((c) => (c === 'other' ? 'Other (cap)' : c === 'cash' ? cashLabel : CLASS_LABEL[c])) },
     yAxis: { type: 'value', axisLabel: { formatter: (v: number) => eurCompact(v) } },
     series: [
       { name: 'Now', type: 'bar', itemStyle: { color: pal.off }, data: ASSET_CLASSES.map((c) => w[c]) },
@@ -76,7 +77,7 @@ export function Plan() {
           <div className="controls">
             <Slider label="Bonds, % of investable wealth" value={t.bondsPct} min={0} max={40} step={1} onChange={(v) => setT({ ...t, bondsPct: v })} fmt={(v) => `${v}%`} />
             <Slider label="Other: cap" value={t.otherCapPct} min={0} max={20} step={1} onChange={(v) => setT({ ...t, otherCapPct: v })} fmt={(v) => `${v}%`} />
-            <Slider label="Cash buffer" value={t.bufferEUR} min={0} max={100000} step={5000} onChange={(v) => setT({ ...t, bufferEUR: v })} fmt={eurCompact} />
+            <Slider label={m.reserveEUR > 0 ? "Cash kept aside (buffer + reserve)" : "Cash buffer"} value={t.bufferEUR} min={0} max={100000} step={5000} onChange={(v) => setT({ ...t, bufferEUR: v })} fmt={eurCompact} />
           </div>
           <button className="btn" onClick={() => setT(m.target)}>Reset to {d.targets.name}</button>
           {d.targets.scopeDecision ? (
@@ -91,6 +92,12 @@ export function Plan() {
               </Assumptions>
             )
           )}
+          {d.targets.cashReserve && (
+            <Assumptions>
+              <Owner kind="owner" /> {fmtDate(d.targets.cashReserve.date)}: {eur(d.targets.cashReserve.amountEUR)} held as cash on top of the {eur(d.targets.cashBufferEUR)} buffer. {d.targets.cashReserve.text}
+              {d.targets.cashReserve.reviewBy && <> Review by {fmtDate(d.targets.cashReserve.reviewBy)}.</>} <Prov src={d.targets.cashReserve.src} />
+            </Assumptions>
+          )}
           <div className="tablewrap">
             <table style={{ marginTop: 10 }}>
               <thead><tr><th>Class</th><th className="r">Target</th><th className="r">Actual</th><th className="r">Gap</th></tr></thead>
@@ -99,7 +106,7 @@ export function Plan() {
                   <tr key={c}>
                     <td>
                       <span className="swatch" style={{ background: `var(--${c})` }} />
-                      {c === 'other' ? 'Other (cap)' : c === 'cash' ? 'Cash (buffer)' : CLASS_LABEL[c]}
+                      {c === 'other' ? 'Other (cap)' : c === 'cash' ? cashLabel : CLASS_LABEL[c]}
                       {pen[c] > 0 && <div className="muted small">incl. pension {eurCompact(pen[c])}</div>}
                     </td>
                     <td className="r">{eur(tv[c])}{c !== 'cash' && <div className="muted small">{share(tv[c])}</div>}</td>
@@ -114,7 +121,7 @@ export function Plan() {
             </table>
           </div>
           <Assumptions>
-            Investable wealth {eur(ct.investable)} = liquid {eurCompact(m.liquid.classes.total)} − {eurCompact(t.bufferEUR)} buffer + pension {eurCompact(m.pension.equity + m.pension.bonds)}
+            Investable wealth {eur(ct.investable)} = liquid {eurCompact(m.liquid.classes.total)} − {eurCompact(t.bufferEUR)} {m.reserveEUR > 0 ? 'buffer and reserve' : 'buffer'} + pension {eurCompact(m.pension.equity + m.pension.bonds)}
             {m.receivable > 0 && <> + loan {eurCompact(m.receivable)}</>}; home excluded. Pension split:{' '}
             {m.pension.lines.map((p, i) => (
               <span key={p.line}>

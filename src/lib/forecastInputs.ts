@@ -136,7 +136,8 @@ export function buildForecastInput(d: Finance, m: Model, o: ForecastOptions) {
     returns,
     equityBondCorrelation: fa.equityBondCorrelation,
     pensionEquityCorrelation: fa.pensionEquityCorrelation ?? 0,
-    target: o.target ?? m.target,
+    // the reserve is temporary (to be invested within a year or two), so the forecast rebalances to the plain buffer
+    target: o.target ?? { ...m.target, bufferEUR: d.targets.cashBufferEUR },
     pensionEquityShare: m.pension.equityShare,
     savingsPerYear: savings ?? 0,
     pensionContribPerYear: pensionContribution(d, m).value,

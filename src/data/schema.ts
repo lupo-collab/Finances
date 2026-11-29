@@ -292,6 +292,8 @@ export const financeSchema = z.looseObject({
     pensionLookThrough: z.record(str, pensionSplit).optional(),
     /** sleeve ETFs not held yet: name, ISIN, TER */
     instruments: z.record(str, z.looseObject({ name: str, isin: str.optional(), terPct: num.optional(), src: str, note: str.optional() })).optional(),
+    /** cash Luca chose to hold on top of the buffer (e.g. to buy in a crash); kept out of the buy list and of investable wealth */
+    cashReserve: z.looseObject({ amountEUR: num, text: str, date: str, reviewBy: str.optional(), src: str }).optional(),
     googPolicy: z.looseObject({ decision: str, guardrails: str, guardrailsSrc: str }).optional(),
     /** target − actual on investable wealth (other = room under the cap); reconciliation anchors */
     expectedGaps: z.looseObject({ equity: num, bonds: num, other: num, cash: num }),

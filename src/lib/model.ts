@@ -18,12 +18,12 @@ export function isEtf(p: Position): boolean {
   return !!p.ticker && p.terPct != null && p.assetClass !== 'other' && p.assetClass !== 'multi';
 }
 
-/** Bonds % of investable wealth, other's cap and the buffer; equity is whatever is left. */
+/** Bonds % of investable wealth, other's cap and the cash kept aside (buffer + any reserve Luca holds); equity is whatever is left. */
 export function defaultTarget(d: Finance): tg.TargetSpec {
   return {
     bondsPct: d.targets.sleeves.bonds.pct,
     otherCapPct: d.targets.sleeves.other.pct,
-    bufferEUR: d.targets.cashBufferEUR,
+    bufferEUR: d.targets.cashBufferEUR + (d.targets.cashReserve?.amountEUR ?? 0),
   };
 }
 
@@ -198,6 +198,8 @@ export function buildModel(d: Finance) {
     receivable,
     wealth,
     target,
+    /** cash held on purpose on top of the buffer (0 when none) */
+    reserveEUR: d.targets.cashReserve?.amountEUR ?? 0,
     targetVals,
     gaps,
     cashAboveBuffer,

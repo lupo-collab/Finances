@@ -44,7 +44,7 @@ export function Scenarios() {
       includeStake: stakeOn,
       ingSwitch: ing && m.liquid.fundsHeld,
       includeOneOffs: oneOffsOn,
-      target: { ...m.target, bondsPct: bdPct, otherCapPct: otherCap },
+      target: { ...m.target, bufferEUR: d.targets.cashBufferEUR, bondsPct: bdPct, otherCapPct: otherCap },
       returns: { equity: { mean: eqMean, vol: eqVol }, bonds: { mean: bdMean, vol: R.bonds.vol } },
       inflationPct: infl,
     };
@@ -177,7 +177,7 @@ export function Scenarios() {
                 </table>
               </div>
               <Assumptions>
-                {res.input.paths.toLocaleString()} paths, seed {res.input.seed}, annual steps. Savings <b>{eurCompact(res.input.savingsPerYear)}/yr</b> <Prov src={sv.src} note={sv.note} />, pension contributions <b>{eurCompact(res.input.pensionContribPerYear)}/yr</b> <Prov src={fa.pensionContributionsEURperYear.src} />. Returns (mean ± vol): equity {res.input.returns.equity.mean}±{res.input.returns.equity.vol}%, bonds {res.input.returns.bonds.mean}±{res.input.returns.bonds.vol}%, other {R.other.mean}±{R.other.vol}%, cash {R.cash.mean}%, pension {R.pension.mean}±{R.pension.vol}% (net of fees and tax{(fa.pensionEquityCorrelation ?? 0) > 0 ? `, correlation ${fa.pensionEquityCorrelation} with equities` : ''}), home {R.home.mean}±{R.home.vol}% <Prov src="judgment" note={R.equity.src} />. Equity–bond correlation {fa.equityBondCorrelation}. Rebalanced yearly: bonds {bdPct}% of investable wealth, counting the pension's bond share ({pct((1 - m.pension.equityShare) * 100, 0)} of it); other held, never bought, capped at {otherCap}%; equity the rest; {eurCompact(m.target.bufferEUR)} cash buffer. Fee drag {pct(res.feeDragPct, 2)}/yr. Mortgage amortises on schedule. Home starts at {basis === 'market' ? 'stated value' : 'sheet equity + mortgage'}.
+                {res.input.paths.toLocaleString()} paths, seed {res.input.seed}, annual steps. Savings <b>{eurCompact(res.input.savingsPerYear)}/yr</b> <Prov src={sv.src} note={sv.note} />, pension contributions <b>{eurCompact(res.input.pensionContribPerYear)}/yr</b> <Prov src={fa.pensionContributionsEURperYear.src} />. Returns (mean ± vol): equity {res.input.returns.equity.mean}±{res.input.returns.equity.vol}%, bonds {res.input.returns.bonds.mean}±{res.input.returns.bonds.vol}%, other {R.other.mean}±{R.other.vol}%, cash {R.cash.mean}%, pension {R.pension.mean}±{R.pension.vol}% (net of fees and tax{(fa.pensionEquityCorrelation ?? 0) > 0 ? `, correlation ${fa.pensionEquityCorrelation} with equities` : ''}), home {R.home.mean}±{R.home.vol}% <Prov src="judgment" note={R.equity.src} />. Equity–bond correlation {fa.equityBondCorrelation}. Rebalanced yearly: bonds {bdPct}% of investable wealth, counting the pension's bond share ({pct((1 - m.pension.equityShare) * 100, 0)} of it); other held, never bought, capped at {otherCap}%; equity the rest; {eurCompact(d.targets.cashBufferEUR)} cash buffer{m.reserveEUR > 0 ? ` (the ${eurCompact(m.reserveEUR)} reserve is invested at the first rebalance)` : ''}. Fee drag {pct(res.feeDragPct, 2)}/yr. Mortgage amortises on schedule. Home starts at {basis === 'market' ? 'stated value' : 'sheet equity + mortgage'}.
                 {oneOffsOn && res.oneOffs.provided.length > 0 && (
                   <>
                     {' '}One-offs: {res.oneOffs.provided.map((x) => `${x.label} ${eurCompact(x.grossEUR)} gross → ${eurCompact(x.netEUR)} net at ${x.taxPct}% tax`).join('; ')} <Prov src="estimate" note="Net = gross × (1 − marginal tax rate)" />.

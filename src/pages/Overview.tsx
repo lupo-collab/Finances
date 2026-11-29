@@ -141,8 +141,8 @@ export function Overview() {
   if (m.cashAboveBuffer > 0)
     cards.push({
       tag: 'Cash',
-      title: `Cash is ${eurCompact(m.cashAboveBuffer)} above your buffer`,
-      body: `${eur(cls.cash)} in cash vs a ${eur(S.cashBufferEUR)} buffer. The buy list on the Plan page spends it.`,
+      title: `Cash is ${eurCompact(m.cashAboveBuffer)} above your buffer${m.reserveEUR > 0 ? ' and reserve' : ''}`,
+      body: `${eur(cls.cash)} in cash vs a ${eur(S.cashBufferEUR)} buffer${m.reserveEUR > 0 ? ` + ${eur(m.reserveEUR)} reserve` : ''}. The buy list on the Plan page spends it.`,
       to: '/plan',
     });
   const recentSale = m.realised.find((r) => daysBetween(parseISODate(r.sale.date), today) <= 60);
@@ -213,12 +213,12 @@ export function Overview() {
           <EChart height={40} option={sparkline(liquidSpark, pal.equity)} ariaLabel="Invested plus cash over snapshots (sheet values)" />
         </Card>
         <Card className="kpi span-3">
-          <div className="kpi-label">Cash above buffer</div>
+          <div className="kpi-label">{m.reserveEUR > 0 ? 'Cash above buffer + reserve' : 'Cash above buffer'}</div>
           <div className="kpi-value">
             <Money v={m.cashAboveBuffer} compact src="computed" />
           </div>
           <div className="kpi-delta muted">
-            {eurCompact(cls.cash)} cash vs {eurCompact(m.target.bufferEUR)} buffer
+            {eurCompact(cls.cash)} cash vs {eurCompact(m.target.bufferEUR)} {m.reserveEUR > 0 ? 'buffer + reserve' : 'buffer'}
           </div>
           <div className="bar near" style={{ marginTop: 14 }} aria-hidden>
             <span style={{ width: `${Math.min(100, (m.target.bufferEUR / cls.cash) * 100)}%`, background: 'var(--cash)' }} />
