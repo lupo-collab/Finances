@@ -10,6 +10,10 @@ const CLIENT_KEY = 'lf-google-client-id';
 const SHEET_KEY = 'lf-tracker-sheet-id';
 
 let token: { value: string; exp: number } | null = null;
+let cancelPending: (() => void) | null = null;
+
+/** Stops waiting for the sign-in pop-up (e.g. Google showed an error there and the window was closed). */
+export const cancelSignIn = () => cancelPending?.();
 
 const ls = {
   get(k: string) {
@@ -59,6 +63,7 @@ export function signIn(clientId: string): Promise<string> {
     // Google's pages cut window.opener, so the callback page answers on a same-origin BroadcastChannel
     const bc = 'BroadcastChannel' in window ? new BroadcastChannel('lf-oauth') : null;
     const finish = (fn: () => void) => {
+      cancelPending = null;
       window.clearTimeout(timer);
       bc?.close();
       window.removeEventListener('message', onMessage);
@@ -80,6 +85,7 @@ export function signIn(clientId: string): Promise<string> {
     if (bc) bc.onmessage = (e) => handle(e.data);
     window.addEventListener('message', onMessage);
     const timer = window.setTimeout(() => finish(() => reject(new AuthError('Google sign-in timed out. Press Refresh to try again.'))), 180_000);
+    cancelPending = () => finish(() => reject(new AuthError('Google sign-in was cancelled.')));
   });
 }
 

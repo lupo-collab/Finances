@@ -3,7 +3,7 @@ import { HashRouter, NavLink, Route, Routes } from 'react-router-dom';
 import type { Finance } from './data/schema';
 import { buildModel } from './lib/model';
 import { applyTracker, type TrackerIssue, type TrackerRaw } from './lib/tracker';
-import { AuthError, clearLive, fetchTracker, googleClientId, loadLive, saveLive, signIn, trackerSheetId } from './live';
+import { AuthError, cancelSignIn, clearLive, fetchTracker, googleClientId, loadLive, saveLive, signIn, trackerSheetId } from './live';
 import type { Basis } from './lib/calc/networth';
 import { setLocale, fmtDate } from './lib/format';
 import { daysBetween, parseISODate } from './lib/calc/util';
@@ -187,8 +187,12 @@ function Unlocked({ s, lock }: { s: Session; lock: () => void }) {
               ]}
             />
             )}
-            <button className="btn" onClick={() => void refresh()} disabled={busy} title="Read the latest figures from the Net Worth Tracker (Google sign-in, read-only)">
-              {busy ? 'Refreshing…' : 'Refresh'}
+            <button
+              className="btn"
+              onClick={() => (busy ? cancelSignIn() : void refresh())}
+              title={busy ? 'Stop waiting for Google sign-in' : 'Read the latest figures from the Net Worth Tracker (Google sign-in, read-only)'}
+            >
+              {busy ? 'Refreshing… (cancel)' : 'Refresh'}
             </button>
             <button className="btn lockbtn" onClick={lock} aria-label="Lock">
               Lock

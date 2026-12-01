@@ -94,6 +94,8 @@ function LiveCard() {
   const errs = live.issues.filter((i) => i.level !== 'info');
   const infos = live.issues.filter((i) => i.level === 'info');
   const src = d.meta.source;
+  const dataClient = d.settings.tracker?.googleClientId ?? '';
+  const clientOverride = !!live.clientId && !!dataClient && live.clientId !== dataClient;
   return (
     <Card
       className="span-12"
@@ -116,6 +118,23 @@ function LiveCard() {
           </button>
         )}
       </div>
+      {live.clientId && (
+        <p className="small muted">
+          Google client in use: <code>…{live.clientId.slice(-36)}</code> ({clientOverride ? 'saved on this device; it overrides the data file' : 'from the data file'}). Sign-in returns to <code>{redirectUri()}</code>.{' '}
+          {clientOverride && (
+            <button
+              className="btn"
+              onClick={() => {
+                setGoogleClientId('');
+                setCid(dataClient);
+                live.settingsChanged();
+              }}
+            >
+              Use the data file’s client
+            </button>
+          )}
+        </p>
+      )}
       {live.error && <p className="bad small">{live.error}</p>}
       {errs.length > 0 ? (
         <>
