@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 
 const CSP =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
-  "connect-src 'self'; object-src 'none'; base-uri 'none'; worker-src 'self'";
+  "connect-src 'self' https://sheets.googleapis.com; object-src 'none'; base-uri 'none'; worker-src 'self'; form-action 'none'";
 
 // The strict CSP is injected only into the production build (Vite dev needs an inline preamble).
 function cspPlugin(): Plugin {

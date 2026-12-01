@@ -76,6 +76,10 @@ export const snapshotSchema = z.looseObject({
   expectedTotal: num.optional(),
   sheetRecordedTotal: num.optional(),
   note: str.optional(),
+  /** money in and out since the previous snapshot (tracker 'flow' rows), e.g. netPay, pensionContrib */
+  flows: z.record(str, num).optional(),
+  /** unit prices on that date, in each asset's own currency (tracker 'price' rows) */
+  prices: z.record(str, num).optional(),
 });
 export type Snapshot = z.infer<typeof snapshotSchema>;
 
@@ -168,12 +172,20 @@ export const financeSchema = z.looseObject({
     compiledOn: str,
     _canary: str.optional(),
     provenanceLegend: z.record(str, str),
+    /** where the figures came from: the Net Worth Tracker (read on Refresh or baked in) */
+    source: z
+      .looseObject({ kind: z.enum(['tracker', 'file']), title: str.optional(), sheetDate: str.optional(), fetchedAt: str.optional(), issues: num.optional() })
+      .optional(),
   }),
   settings: z.looseObject({
     cashBufferEUR: num,
     maxDepositPerBankEUR: num,
     googMaxShareOfLiquidPct: num,
     fxUsdPerEur: z.looseObject({ value: num, src: str, note: str.optional() }),
+    /** default moves (%) of the Scenarios stress test */
+    stress: z.looseObject({ equityPct: num, bondsPct: num, otherPct: num, src: str.optional() }).optional(),
+    /** the Google Sheet the Refresh button reads; the OAuth client id is public by design */
+    tracker: z.looseObject({ sheetId: str, title: str.optional(), googleClientId: str.optional() }).optional(),
   }),
   accounts: z.array(
     z.looseObject({
@@ -212,13 +224,14 @@ export const financeSchema = z.looseObject({
     asOfNote: str.optional(),
     positions: z.array(positionSchema),
     cash: z.array(cashLineSchema),
+    /** reconciliation anchors (a missing one is skipped) */
     expected: z.looseObject({
       note: str.optional(),
-      total: num,
-      equity: num,
-      bonds: num,
-      other: num,
-      cash: num,
+      total: num.optional(),
+      equity: num.optional(),
+      bonds: num.optional(),
+      other: num.optional(),
+      cash: num.optional(),
       ingLookThrough: z.looseObject({ equity: num, bonds: num, cash: num }).optional(),
     }),
   }),
@@ -262,6 +275,8 @@ export const financeSchema = z.looseObject({
         src: str,
       }),
       judgment: str.optional(),
+      /** balance the stored anchors (annuity, interest…) were computed for; they are skipped once the balance moves */
+      anchorsForBalanceEUR: num.optional(),
     }),
     saleTaxNote: str.optional(),
   }),
@@ -287,7 +302,7 @@ export const financeSchema = z.looseObject({
     /** equity.pct is nominal (equity takes what bonds and other leave); bonds.pct of investable wealth; other.pct is a cap */
     sleeves: z.looseObject({ equity: sleeve, bonds: sleeve, other: sleeve }),
     /** how the rule is applied (buy-only orders etc.) */
-    rules: z.looseObject({ minOrderEUR: num, text: str, src: str }).optional(),
+    rules: z.looseObject({ minOrderEUR: num, text: str, src: str, /** drift (percentage points) that triggers a sale */ bandPp: num.optional() }).optional(),
     /** per pension account id: how its value splits into equity and bonds */
     pensionLookThrough: z.record(str, pensionSplit).optional(),
     /** sleeve ETFs not held yet: name, ISIN, TER */
@@ -296,10 +311,12 @@ export const financeSchema = z.looseObject({
     cashReserve: z.looseObject({ amountEUR: num, text: str, date: str, reviewBy: str.optional(), src: str }).optional(),
     googPolicy: z.looseObject({ decision: str, guardrails: str, guardrailsSrc: str }).optional(),
     /** target − actual on investable wealth (other = room under the cap); reconciliation anchors */
-    expectedGaps: z.looseObject({ equity: num, bonds: num, other: num, cash: num }),
+    expectedGaps: z.looseObject({ equity: num, bonds: num, other: num, cash: num }).optional(),
   }),
   costs: z.looseObject({
-    etfTerAnnualEUR: num,
+    etfTerAnnualEUR: num.optional(),
+    /** yearly fee (%) per pension account */
+    pensionFeesPct: z.record(str, num).optional(),
     /** managed funds' cost range; only while such funds are held */
     ingFundsCostRangeEUR: z.tuple([num, num]).optional(),
     ingFundsCostRangePct: z.tuple([num, num]).optional(),
@@ -307,7 +324,7 @@ export const financeSchema = z.looseObject({
     ingServiceFeeAnnualEUR: num.optional(),
     etfEquivalentForIngEUR: num.optional(),
     etfEquivalentNote: str.optional(),
-    bolloIvafeEstimateEUR: z.looseObject({ total: num, note: str.optional() }),
+    bolloIvafeEstimateEUR: z.looseObject({ total: num.optional(), note: str.optional() }),
   }),
   tax: z.looseObject({
     rules: z.array(z.looseObject({ id: str, text: str, src: str })),
@@ -425,12 +442,14 @@ export const financeSchema = z.looseObject({
       ytd: z.looseObject({ baseDate: str, deltaEUR: num, deltaPct: num }).optional(),
       etfTotals: z.record(str, num).optional(),
       classPct: z.record(str, num).optional(),
-      singleStock: z.looseObject({ combinedEUR: num, shareOfLiquidPct: num }).optional(),
+      singleStock: z.looseObject({ combinedEUR: num.optional(), shareOfLiquidPct: num }).optional(),
       rsu: z.looseObject({ events: num, firstUSD: num, laterUSD: num }).optional(),
       /** investable wealth and the pension look-through */
       wholeWealth: z.looseObject({ investable: num, pensionEquity: num, pensionBonds: num }).optional(),
       /** default buy list (all cash above the buffer), per ticker */
       investPlan: z.looseObject({ amountEUR: num, buys: z.record(str, num) }).optional(),
+      /** the tracker's own totals (pool, pension, otherAll, cashAbove, fundCosts…), checked against the site's sums */
+      tracker: z.record(str, num).optional(),
     })
     .optional(),
 });

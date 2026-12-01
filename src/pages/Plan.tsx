@@ -131,6 +131,18 @@ export function Plan() {
             ))}
             .
           </Assumptions>
+          {m.bandPp != null && ct.investable > 0 && (
+            <Assumptions>
+              Drift from target: equity {fmtPp(-g.equity / ct.investable * 100)}, bonds {fmtPp(-g.bonds / ct.investable * 100)}. The tracker's rule <Prov src="sheet" note="Rebalance band, set on the tracker's Settings tab" />: sell only when equity or bonds are more than ±{m.bandPp} pp
+              off; inside the band new money does the rebalancing{Math.max(Math.abs(g.equity), Math.abs(g.bonds)) / ct.investable * 100 > m.bandPp ? ' (now outside the band)' : ' (now inside it)'}.
+              {(m.reserveEUR > 0 || g.other > 0) && (
+                <>
+                  {' '}Outside the core buy list: {m.reserveEUR > 0 && <>the {eurCompact(m.reserveEUR)} reserve{g.other > 0 ? ' and ' : ''}</>}
+                  {g.other > 0 && <>{eurCompact(g.other)} of room under the {t.otherCapPct}% cap for other assets, which the plan never buys</>}.
+                </>
+              )}
+            </Assumptions>
+          )}
         </Card>
 
         <Card className="span-7" title={`Invest ${eurCompact(amt)}: buy-only orders`} sub="Each ETF moves toward its share of the target; nothing is sold. A calculator, not a recommendation.">
@@ -232,3 +244,5 @@ export function Plan() {
     </>
   );
 }
+
+const fmtPp = (x: number) => `${x > 0 ? '+' : ''}${x.toFixed(1)} pp`;

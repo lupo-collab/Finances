@@ -13,6 +13,7 @@
     "encrypt": "tsx scripts/encrypt.mjs",
     "decrypt": "tsx scripts/decrypt.mjs",
     "snapshot": "tsx scripts/snapshot.mjs",
+    "bake": "tsx scripts/bake-tracker.mjs",
     "guard": "node scripts/guard-dist.mjs && node scripts/guard-repo.mjs",
     "prepare": "git config core.hooksPath .githooks || true"
   },

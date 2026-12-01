@@ -66,10 +66,10 @@ describe('liquid portfolio', () => {
     const f = syntheticFinance();
     const t = classTotals(pieces(f.liquidPortfolio.positions, f.liquidPortfolio.cash));
     const e = f.liquidPortfolio.expected;
-    expect(t.total).toBeCloseTo(e.total, 6);
-    expect(t.equity).toBeCloseTo(e.equity, 2);
-    expect(t.bonds).toBeCloseTo(e.bonds, 2);
-    expect(t.cash).toBeCloseTo(e.cash, 2);
+    expect(t.total).toBeCloseTo(e.total!, 6);
+    expect(t.equity).toBeCloseTo(e.equity!, 2);
+    expect(t.bonds).toBeCloseTo(e.bonds!, 2);
+    expect(t.cash).toBeCloseTo(e.cash!, 2);
     expect(t.equity + t.bonds + t.other + t.cash).toBeCloseTo(t.total, 9);
     expect(accountTotals(f.liquidPortfolio.positions, f.liquidPortfolio.cash)).toEqual({ a: 22000, b: 6000 });
   });

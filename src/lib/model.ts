@@ -129,11 +129,35 @@ export function buildModel(d: Finance) {
     { weight: target.bondsPct, series: histBd },
   ]);
 
+  // Steady state: money in per snapshot (tracker flows), the core ETF's recorded prices, drift vs the band
+  const flows = snapshots
+    .map((s, i) => {
+      if (!s.flows || i === 0) return null;
+      const f = s.flows;
+      const change = nwc.snapshotTotal(s) - nwc.snapshotTotal(snapshots[i - 1]);
+      const income = (f.netPay ?? 0) + (f.otherIncome ?? 0);
+      return { date: s.date, from: snapshots[i - 1].date, netPay: f.netPay ?? 0, otherIncome: f.otherIncome ?? 0, pensionContrib: f.pensionContrib ?? 0, taxWithheld: f.taxWithheld ?? 0, change, income, unexplained: change - income, note: s.note };
+    })
+    .filter((x): x is NonNullable<typeof x> => x != null);
+  const coreTicker = Object.entries(sleeves.equity).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  const corePrices = coreTicker ? snapshots.filter((s) => s.prices?.[coreTicker] != null).map((s) => ({ date: s.date, price: s.prices![coreTicker] })) : [];
+  const corePeak = corePrices.reduce<(typeof corePrices)[number] | null>((a, x) => (!a || x.price > a.price ? x : a), null);
+  const coreLast = corePrices[corePrices.length - 1] ?? null;
+  const core = { ticker: coreTicker, prices: corePrices, peak: corePeak, last: coreLast, belowPeakPct: corePeak && coreLast ? (coreLast.price / corePeak.price - 1) * 100 : null };
+  const inv = targetVals.investable;
+  /** actual − target, in percentage points of investable wealth (other: actual − cap) */
+  const driftPp = {
+    equity: inv > 0 ? (-gaps.equity / inv) * 100 : 0,
+    bonds: inv > 0 ? (-gaps.bonds / inv) * 100 : 0,
+    other: inv > 0 ? (-gaps.other / inv) * 100 : 0,
+  };
+
   // Costs
   const etfTer = cs.knownTerCost(positions.filter(isEtf));
   const ingCost = cs.terCostRange(ingPositions);
   const bollo = cs.bolloOnSecurities(positions);
   const bolloTotal = Object.values(bollo).reduce((a, b) => a + b, 0);
+  const pensionFees = sum(pensionLines.map((p) => (p.valueEUR * (d.costs.pensionFeesPct?.[p.account] ?? 0)) / 100));
 
   // Mortgage
   const rows = mg.amortisation(mort.balanceEUR, mort.tanPct, mort.remainingInstalments);
@@ -209,7 +233,12 @@ export function buildModel(d: Finance) {
     instrument,
     realised,
     history: { equity: histEq, bonds: histBd, plan: histPlan },
-    costs: { etfTer, ingCost, bollo, bolloTotal },
+    flows,
+    core,
+    driftPp,
+    costs: { etfTer, ingCost, bollo, bolloTotal, pensionFees },
+    /** drift (pp) that triggers a sale; null = not set */
+    bandPp: d.targets.rules?.bandPp ?? null,
     mortgage: { rows, annuity, interest12, interestTotal, detr, netCashYield, gap: mort.instalmentEUR - annuity },
     rsu: { schedule: rsuSched, check: rsuCheck },
     ingSwitch,

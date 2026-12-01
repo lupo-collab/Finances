@@ -36,10 +36,14 @@ Node 22 (CI uses it; the scripts rely on its global WebCrypto and CompressionStr
 | `npm run encrypt` | Refuses if verify fails. Passphrase from a hidden prompt or `LF_PASSPHRASE`; under 20 chars needs `LF_ALLOW_WEAK=1` |
 | `npm run decrypt` | Restores `data/private/finance.json` from the blob; `-- --force` to overwrite |
 | `npm run snapshot -- --date YYYY-MM-DD` | Copies the latest net-worth snapshot as a starting point |
+| `npm run bake -- <tracker.json>` | Merges a Net Worth Tracker read into the private file (same code as Refresh) |
 | `node scripts/guard-repo.mjs` | Canary and private paths across tracked files and the whole git history |
 
 Fresh checkout: get the plaintext with `npm run decrypt` and the passphrase (ask Luca; never write
 it into the repo). Plaintext copies in Luca's Drive (`finance.seed.json`, `finance - OUTDATED…`) are stale.
+
+Steady state: Luca updates the tracker (from the Claude project) and presses Refresh; `UPDATE.md` explains
+both paths. Changing the tracker's layout means changing its Website tab, not code.
 
 Deploy: pushing to `main` runs `.github/workflows/pages.yml`: guard-repo, tests, build (with
 guard-dist), then deploy to Pages. Other branches run the same checks but don't deploy. A data
@@ -76,6 +80,25 @@ update commits only `public/data.enc.json`; `UPDATE.md` has Luca's monthly steps
   pension contributions. `src/lib/calc/forecast.ts` `runForecast` is a seeded Monte Carlo:
   mulberry32; lognormal per bucket; Cholesky equity–bond; pension correlated with equity; annual
   rebalancing; deterministic mortgage. The same seed gives the same chart. Overview and Scenarios share it.
+- **Net Worth Tracker (live data).** The Google Sheet is the steady-state source. `src/lib/tracker.ts`
+  (pure) reads it through the sheet's own **Website** tab, a map of `section | tab | row label | key |
+  account | bucket or kind | display | column`: `dates`, `line` (net-worth lines per dated Input column),
+  `value` (home value, mortgage, cash reserve, FX), `price`, `flow` (+ `note`), `check` (the tracker's own
+  totals, which become the reconciliation anchors: `expectedTotal`, `liquidPortfolio.expected`,
+  `statementTotals`, `expectedGaps`, `verifyAnchors.{wholeWealth,singleStock,tracker}`), `setting`
+  (Settings tab, `pct` kind = ×100), `account`/`column`/`end` (Holdings, Actions, Milestones tables).
+  `applyTracker(base, raw)` overlays snapshots (saved ones before the tracker's first date stay), the liquid
+  portfolio (Holdings; saved metadata kept by account+ISIN/ticker), settings (provenance kept when unchanged),
+  actions and milestones; it never throws (problems go to `issues`) and returns the base on an error.
+  Mortgage anchors are skipped once the tracker moves the balance (`anchorsForBalanceEUR`).
+  Browser side, `src/live.ts`: Google OAuth implicit flow in a pop-up (scope `spreadsheets.readonly`,
+  callback `public/oauth.html` + `oauth.js` → BroadcastChannel), Sheets `values:batchGet` with
+  `UNFORMATTED_VALUE`, and an AES-GCM copy of the last read in IndexedDB under the session key (dropped when
+  the blob's salt changes). CSP `connect-src` allows only `https://sheets.googleapis.com`. The OAuth client
+  ID (public by design) and sheet ID are per device in localStorage, or `settings.tracker` in the data.
+  `npm run bake -- <TrackerRaw.json>` writes a read into the private file with the same code (refuses on
+  errors or failing checks). To produce one from the Sheets connector: `get_spreadsheet` with
+  `includeGridData` and field `sheets.data.rowData.values.effectiveValue`, turned into rows per tab.
 - **Charts.** `src/charts/EChart.tsx` is the only ECharts entry point and uses a tree-shaken registry.
   A new chart or component type must be added to its `echarts.use([...])`, or ECharts only warns
   at runtime. Colours: one per asset class/bucket. They're defined twice and must stay in sync:

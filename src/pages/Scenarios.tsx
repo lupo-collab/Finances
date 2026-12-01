@@ -59,9 +59,9 @@ export function Scenarios() {
 
   // Stress test: an instant shock on the liquid portfolio or on all investable wealth, by hand or replaying a past year
   const [scope, setScope] = useState<'investable' | 'liquid'>('investable');
-  const [shockEq, setShockEq] = useState(-30);
-  const [shockOther, setShockOther] = useState(-40);
-  const [shockBd, setShockBd] = useState(-5);
+  const [shockEq, setShockEq] = useState(d.settings.stress?.equityPct ?? -30);
+  const [shockOther, setShockOther] = useState(d.settings.stress?.otherPct ?? -40);
+  const [shockBd, setShockBd] = useState(d.settings.stress?.bondsPct ?? -5);
   const [replay, setReplay] = useState<string | null>(null);
   const H = m.history;
   const hasHistory = H.plan.years.length > 0;
@@ -210,6 +210,11 @@ export function Scenarios() {
             <Slider label="Other" value={shockOther} min={-80} max={40} step={1} onChange={manual(setShockOther)} fmt={(v) => pct(v, 1)} />
           </div>
           <div className="row" style={{ margin: '4px 0 8px' }}>
+            {d.settings.stress && (
+              <button className="btn" title="The stress test set in the tracker's Settings" onClick={() => { const x = d.settings.stress!; setShockEq(x.equityPct); setShockBd(x.bondsPct); setShockOther(x.otherPct); setReplay(null); }}>
+                Tracker: {d.settings.stress.equityPct}% / {d.settings.stress.bondsPct > 0 ? '+' : ''}{d.settings.stress.bondsPct}%
+              </button>
+            )}
             <button className="btn" onClick={() => { setShockEq(-30); setShockBd(-5); setShockOther(-40); setReplay(null); }}>Equity −30%</button>
             <button className="btn" onClick={() => { setShockEq(-50); setShockBd(-10); setShockOther(-60); setReplay(null); }}>Equity −50%</button>
             {hasHistory && (

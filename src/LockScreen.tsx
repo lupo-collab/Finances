@@ -1,10 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import type { Finance } from './data/schema';
 import type { Envelope } from './lib/crypto';
 import { WrongPassphraseError } from './lib/crypto';
-import { fetchEnvelope, forgetDevice, rememberedKey, unlock, unlockRemembered } from './session';
+import { fetchEnvelope, forgetDevice, rememberedKey, unlock, unlockRemembered, type Session } from './session';
 
-export function LockScreen({ onUnlock }: { onUnlock: (d: Finance) => void }) {
+export function LockScreen({ onUnlock }: { onUnlock: (s: Session) => void }) {
   const [env, setEnv] = useState<Envelope | null>(null);
   const [pass, setPass] = useState('');
   const [remember, setRemember] = useState(false);

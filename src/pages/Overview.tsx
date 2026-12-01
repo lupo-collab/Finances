@@ -135,9 +135,17 @@ export function Overview() {
     ],
   };
 
-  // Attention cards (rule-driven, max 4)
+  // Attention cards (rule-driven, max 6)
   const S = d.settings;
   const cards: { title: string; body: string; to: string; tag: string }[] = [];
+  const dataAge = daysBetween(parseISODate(d.meta.asOf), today);
+  if (dataAge >= 30)
+    cards.push({
+      tag: 'Update',
+      title: `Latest figures are ${dataAge} days old`,
+      body: `Add this month's column to the Net Worth Tracker (prices, balances, pay received), then press Refresh.`,
+      to: '/data',
+    });
   if (m.cashAboveBuffer > 0)
     cards.push({
       tag: 'Cash',
@@ -172,6 +180,29 @@ export function Overview() {
       title: nearLimit.map(([a, v]) => `${m.acctName(a)} ${eurCompact(v)}`).join(' · '),
       body: `${over ? 'Above' : 'Close to'} the ${eur(S.maxDepositPerBankEUR)} per-bank limit you set.`,
       to: '/accounts',
+    });
+  }
+  const band = m.bandPp;
+  const outside = band != null ? (['equity', 'bonds'] as const).filter((c) => Math.abs(m.driftPp[c]) > band) : [];
+  if (outside.length)
+    cards.push({
+      tag: 'Drift',
+      title: outside.map((c) => `${CLASS_LABEL[c]} ${m.driftPp[c] > 0 ? '+' : ''}${m.driftPp[c].toFixed(1)} pp`).join(' · '),
+      body: `Outside your ±${band} pp band: your rule allows selling back to target, not just buying.`,
+      to: '/plan',
+    });
+  const R = d.targets.cashReserve;
+  if (R && R.amountEUR > 0) {
+    const left = R.reviewBy ? daysBetween(today, parseISODate(R.reviewBy)) : null;
+    const c = m.core;
+    cards.push({
+      tag: 'Reserve',
+      title: `${eurCompact(R.amountEUR)} held aside${left != null ? `, review ${left < 0 ? 'overdue' : `in ${Math.round(left / 30.4)} months`}` : ''}`,
+      body:
+        c.ticker && c.peak && c.last && c.belowPeakPct != null
+          ? `${c.ticker} at ${c.last.price.toFixed(2)} is ${Math.abs(c.belowPeakPct).toFixed(1)}% ${c.belowPeakPct < 0 ? 'below' : 'at'} its highest price in the tracker (${c.peak.price.toFixed(2)}, ${fmtDate(c.peak.date)}).`
+          : R.text,
+      to: '/plan',
     });
   }
   if (m.liquid.singleStockPct >= 0.8 * S.googMaxShareOfLiquidPct)
@@ -312,7 +343,7 @@ export function Overview() {
 
         <div className="span-12">
           <div className="alerts">
-            {cards.slice(0, 4).map((c) => (
+            {cards.slice(0, 6).map((c) => (
               <Link key={c.title} to={c.to} className="alert" style={{ textDecoration: 'none', color: 'inherit' }}>
                 <div className="tag">{c.tag}</div>
                 <h3>{c.title}</h3>

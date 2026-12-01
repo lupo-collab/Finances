@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useApp } from '../state';
+import { redirectUri, setGoogleClientId, setTrackerSheetId } from '../live';
 import { Card, PageTitle } from '../components/ui';
 import { runChecks, summarise } from '../lib/checks';
 import { TAG_SHORT, isSoft } from '../lib/provenance';
@@ -14,6 +15,7 @@ export function DataPage() {
     <>
       <PageTitle sub={`Schema v${d.schemaVersion} · compiled ${fmtDate(d.meta.compiledOn)} · figures as of ${fmtDate(d.meta.asOf)}`}>Data & sources</PageTitle>
       <div className="grid">
+        <LiveCard />
         <Card className="span-12" title={`Live validation: ${s.pass} pass, ${s.warn} warn, ${s.fail} fail`} sub="The same reconciliation checks as npm run verify, run in your browser on the decrypted data.">
           <div className="tablewrap">
             <table>
@@ -73,5 +75,117 @@ export function DataPage() {
         </Card>
       </div>
     </>
+  );
+}
+
+function stamp(iso: string | null) {
+  if (!iso) return '';
+  const t = new Date(iso);
+  return `${fmtDate(iso.slice(0, 10))} at ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+}
+
+/** Where the figures come from, what the last tracker read flagged, and the one-time Google set-up. */
+function LiveCard() {
+  const { d, live } = useApp();
+  const ready = !!live.clientId && !!live.sheetId;
+  const [cid, setCid] = useState(live.clientId);
+  const [sid, setSid] = useState(live.sheetId);
+  const [saved, setSaved] = useState(false);
+  const errs = live.issues.filter((i) => i.level !== 'info');
+  const infos = live.issues.filter((i) => i.level === 'info');
+  const src = d.meta.source;
+  return (
+    <Card
+      className="span-12"
+      title="Live data from the Net Worth Tracker"
+      sub={
+        live.active
+          ? `Showing the tracker as read ${stamp(live.fetchedAt)} (its latest column: ${fmtDate(d.meta.asOf)}). Income, tax, forecast assumptions and past sales come from the saved file.`
+          : src?.kind === 'tracker'
+            ? `Showing the saved file, built from the tracker on ${stamp(src.fetchedAt ?? null)}. Press Refresh for the tracker's latest figures.`
+            : 'Showing the saved file. Press Refresh for the tracker’s latest figures.'
+      }
+    >
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+        <button className="btn primary" disabled={live.busy || !ready} onClick={() => void live.refresh()}>
+          {live.busy ? 'Reading the tracker…' : 'Refresh from the tracker'}
+        </button>
+        {live.active && (
+          <button className="btn" onClick={() => void live.useSaved()}>
+            Show the saved file instead
+          </button>
+        )}
+      </div>
+      {live.error && <p className="bad small">{live.error}</p>}
+      {errs.length > 0 ? (
+        <>
+          <p className="small">The last read flagged {errs.length} item{errs.length > 1 ? 's' : ''} (fix them in the tracker, then Refresh):</p>
+          <ul className="issues">
+            {errs.map((i, k) => (
+              <li key={k} className={`lvl-${i.level}`}>{i.text}</li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        live.active && <p className="small good">The last read had no problems; every check below compares the site’s sums with the tracker’s own totals.</p>
+      )}
+      {infos.length > 0 && (
+        <details>
+          <summary className="small muted">Notes from the read ({infos.length})</summary>
+          <ul className="issues">
+            {infos.map((i, k) => (
+              <li key={k}>{i.text}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <details open={!ready} style={{ marginTop: 10 }}>
+        <summary className="small">{ready ? 'Google set-up (done on this device)' : 'One-time set-up: connect the Refresh button to Google'}</summary>
+        <ol className="setup-steps small">
+          <li>
+            Open <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener noreferrer">Google Cloud console</a> with the Google account that owns the tracker and create a project (any name, e.g. “Lupo Finance”).
+          </li>
+          <li>
+            Enable the <a href="https://console.cloud.google.com/apis/library/sheets.googleapis.com" target="_blank" rel="noopener noreferrer">Google Sheets API</a> for that project.
+          </li>
+          <li>
+            Open <a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener noreferrer">Google Auth Platform</a>: app type External, your e-mail as support and contact address. Under Audience keep it in Testing and add your own Google account as a test user.
+          </li>
+          <li>
+            Under Clients, create an OAuth client of type <b>Web application</b>. Authorised JavaScript origin: <code>{location.origin}</code>. Authorised redirect URI: <code>{redirectUri()}</code>.
+          </li>
+          <li>Copy the client ID (it ends in .apps.googleusercontent.com; it is not a secret) and paste it below with the tracker’s link.</li>
+        </ol>
+        <p className="hint">
+          Refresh asks Google for read-only access to your spreadsheets. The sheet goes from Google straight into this tab; the access token lives in memory for an hour. Google shows an “unverified app” notice the first time
+          because the app is in Testing: continue. The last read is kept on this device, encrypted with your data key, until you lock and the file changes or you press “Show the saved file”.
+        </p>
+        <form
+          className="setup-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setGoogleClientId(cid);
+            setTrackerSheetId(sid);
+            live.settingsChanged();
+            setSaved(true);
+          }}
+        >
+          <label className="small">
+            Google OAuth client ID
+            <input value={cid} onChange={(e) => setCid(e.target.value)} placeholder="1234…apps.googleusercontent.com" autoComplete="off" spellCheck={false} />
+          </label>
+          <label className="small">
+            Tracker link or spreadsheet ID
+            <input value={sid} onChange={(e) => setSid(e.target.value)} placeholder="https://docs.google.com/spreadsheets/d/…" autoComplete="off" spellCheck={false} />
+          </label>
+          <div>
+            <button className="btn" type="submit">
+              Save on this device
+            </button>{' '}
+            {saved && <span className="small good">Saved. Press Refresh.</span>}
+          </div>
+        </form>
+      </details>
+    </Card>
   );
 }

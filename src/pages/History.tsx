@@ -91,6 +91,7 @@ export function History() {
         <Card className="span-12" title={`From ${eurCompact(rows[0].total)} to ${eurCompact(rows[rows.length - 1].total)} across ${rows.length} snapshots`} sub="Stacked by bucket">
           <EChart height={300} option={areaOption} ariaLabel="Stacked net worth by bucket over time" />
         </Card>
+        {m.flows.length > 0 && <FlowsCard />}
         <Card className="span-12" title={`${tb >= ta ? '+' : ''}${eurCompact(tb - ta)} between ${fmtDate(a)} and ${fmtDate(b)}`} sub="What changed, line by line">
           <div className="row" style={{ marginBottom: 8 }}>
             <label className="small">
@@ -158,5 +159,67 @@ export function History() {
         </Card>
       </div>
     </>
+  );
+}
+
+/** Money in (tracker 'flows') against the change in net worth, snapshot by snapshot. */
+function FlowsCard() {
+  const { m } = useApp();
+  const pal = usePalette();
+  const F = m.flows;
+  const tot = F.reduce((a, f) => ({ income: a.income + f.income, change: a.change + f.change, pension: a.pension + f.pensionContrib }), { income: 0, change: 0, pension: 0 });
+  const option = {
+    grid: { left: 56, right: 14, top: 34, bottom: 28 },
+    legend: { top: 0, left: 0 },
+    tooltip: { trigger: 'axis', valueFormatter: (v: number) => eur(v) },
+    xAxis: { type: 'category', data: F.map((f) => fmtDate(f.date)) },
+    yAxis: { type: 'value', axisLabel: { formatter: (v: number) => eurCompact(v) } },
+    series: [
+      { name: 'Pay and other income', type: 'bar', data: F.map((f) => f.income), itemStyle: { color: pal.cash } },
+      { name: 'Change in net worth', type: 'bar', data: F.map((f) => f.change), itemStyle: { color: pal.invested } },
+      { name: 'Not explained by income', type: 'bar', data: F.map((f) => f.unexplained), itemStyle: { color: pal.muted } },
+    ],
+  };
+  return (
+    <Card
+      className="span-12"
+      title={`${eurCompact(tot.income)} came in, net worth moved ${tot.change >= 0 ? '+' : ''}${eurCompact(tot.change)}`}
+      sub={
+        <>
+          Since {fmtDate(F[0].from)}: pay and other income as entered in the tracker, against the change in net worth. “Not explained by income” is market moves minus spending <Prov src="computed" />.
+        </>
+      }
+    >
+      <EChart height={240} option={option} ariaLabel={`Income ${eur(tot.income)} vs net worth change ${eur(tot.change)} since ${fmtDate(F[0].from)}`} />
+      <div className="tablewrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Period</th>
+              <th className="r">Pay</th>
+              <th className="r">Other income</th>
+              <th className="r">Pension contributions</th>
+              <th className="r">Change in net worth</th>
+              <th className="r">Not explained by income</th>
+              <th>Note</th>
+            </tr>
+          </thead>
+          <tbody>
+            {F.map((f) => (
+              <tr key={f.date}>
+                <td>{fmtDate(f.from)} → {fmtDate(f.date)}</td>
+                <td className="r">{eur(f.netPay)}</td>
+                <td className="r">{eur(f.otherIncome)}</td>
+                <td className="r">{eur(f.pensionContrib)}</td>
+                <td className="r">{eur(f.change)}</td>
+                <td className="r">{eur(f.unexplained)}</td>
+                <td style={{ whiteSpace: 'normal' }} className="muted small">{f.note ?? ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="hint">Pension contributions show up in net worth only when the pension rows are updated from a statement.</p>
+    </Card>
   );
 }

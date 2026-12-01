@@ -14,11 +14,18 @@ export async function fetchEnvelope(): Promise<Envelope> {
   return e;
 }
 
-export async function unlock(env: Envelope, passphrase: string, remember: boolean): Promise<Finance> {
-  const key = await deriveKey(passphrase, fromB64(env.salt), env.iter);
-  const data = parseFinance(await decryptWithKey(env, key));
+/** An unlocked data file: the data, and the key (kept non-extractable) that also encrypts the live copy. */
+export interface Session {
+  d: Finance;
+  key: CryptoKey;
+  salt: string;
+}
+
+export async function unlock(env: Envelope, passphrase: string, remember: boolean): Promise<Session> {
+  const key = await deriveKey(passphrase, fromB64(env.salt), env.iter, ['encrypt', 'decrypt']);
+  const d = parseFinance(await decryptWithKey(env, key));
   if (remember) await storeKey({ key, salt: env.salt, iter: env.iter });
-  return data;
+  return { d, key, salt: env.salt };
 }
 
 interface Stored {
@@ -74,7 +81,7 @@ export async function forgetDevice() {
 }
 
 /** Unlock with the remembered non-extractable key; returns null (and forgets) if it no longer fits. */
-export async function unlockRemembered(env: Envelope): Promise<Finance | null> {
+export async function unlockRemembered(env: Envelope): Promise<Session | null> {
   const s = await rememberedKey();
   if (!s) return null;
   if (s.salt !== env.salt || s.iter !== env.iter) {
@@ -82,7 +89,7 @@ export async function unlockRemembered(env: Envelope): Promise<Finance | null> {
     return null;
   }
   try {
-    return parseFinance(await decryptWithKey(env, s.key));
+    return { d: parseFinance(await decryptWithKey(env, s.key)), key: s.key, salt: env.salt };
   } catch {
     await forgetDevice();
     return null;

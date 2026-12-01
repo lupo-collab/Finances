@@ -109,10 +109,25 @@ export function runChecks(d: Finance, tolEUR = 1): Check[] {
     near('ww-pen-bd', 'Pension look-through bonds', m.pension.bonds, A.wholeWealth.pensionBonds, 0.01);
   }
   const G = d.targets.expectedGaps;
-  near('gap-equity', 'Gap equity (investable wealth)', m.gaps.equity, G.equity);
-  near('gap-bonds', 'Gap bonds (investable wealth)', m.gaps.bonds, G.bonds);
-  near('gap-other', 'Room under the other cap', m.gaps.other, G.other);
-  near('gap-cash', 'Gap cash (buffer − cash)', m.gaps.cash, G.cash);
+  near('gap-equity', 'Gap equity (investable wealth)', m.gaps.equity, G?.equity);
+  near('gap-bonds', 'Gap bonds (investable wealth)', m.gaps.bonds, G?.bonds);
+  near('gap-other', 'Room under the other cap', m.gaps.other, G?.other);
+  near('gap-cash', 'Gap cash (buffer − cash)', m.gaps.cash, G?.cash);
+
+  // The tracker's own totals (when the data came from the Net Worth Tracker)
+  const T = A?.tracker ?? {};
+  const metric: Record<string, [string, number]> = {
+    pool: ['Investing pool (net worth minus the home)', m.nw.sheet - m.nw.buckets.realEstate],
+    pension: ['Pension funds', m.nw.buckets.pension],
+    otherAll: ['Other incl. receivables', m.wealth.other],
+    cashAbove: ['Cash above buffer and reserve', m.cashAboveBuffer],
+    fundCosts: ['Fund costs / yr (ETF TER + pension fees)', m.costs.etfTer + m.costs.pensionFees],
+  };
+  for (const [k, v] of Object.entries(T)) {
+    const mm = metric[k];
+    if (mm) near(`tracker-${k}`, `Tracker: ${mm[0]}`, mm[1], v);
+    else out.push({ id: `tracker-${k}`, label: `Tracker total "${k}"`, expected: f2(v), actual: 'not computed by the site', status: 'skip' });
+  }
   if (A?.investPlan) {
     near('plan-amount', 'Buy list: amount (cash above buffer)', Math.max(0, m.cashAboveBuffer), A.investPlan.amountEUR, 0.01);
     for (const [t, v] of Object.entries(A.investPlan.buys)) near(`plan-${t}`, `Buy list: ${t}`, m.plan.rows.find((r) => r.ticker === t)?.buy ?? 0, v, 0.01);
@@ -140,12 +155,16 @@ export function runChecks(d: Finance, tolEUR = 1): Check[] {
 
   // Mortgage
   const M = d.home.mortgage;
+  // the stored mortgage anchors hold for the balance they were computed on; skipped once the tracker moves it
+  const mortOk = M.anchorsForBalanceEUR == null || Math.abs(M.anchorsForBalanceEUR - M.balanceEUR) < 0.005;
+  if (mortOk) {
   near('mort-annuity', 'Mortgage annuity', m.mortgage.annuity, M.computedAnnuityEUR, 0.01);
   near('mort-int12', 'Mortgage interest next 12 m', m.mortgage.interest12, M.interestNext12mEUR);
   near('mort-intall', 'Mortgage remaining interest', m.mortgage.interestTotal, M.totalRemainingInterestEUR);
   near('mort-gap', 'Stated instalment − annuity', m.mortgage.gap, M.instalmentGapEUR, 0.01);
   near('mort-detr', 'Detraction next year', m.mortgage.detr.amount, M.detraction.nextYearEUR);
   near('mort-eff', 'Effective rate after detraction %', m.mortgage.detr.effectiveRatePct, M.detraction.effectiveRatePct, 0.005);
+  } else out.push({ id: 'mort-anchors', label: 'Mortgage anchors (annuity, interest, detraction)', expected: `balance ${f2(M.anchorsForBalanceEUR as number)}`, actual: `balance now ${f2(M.balanceEUR)}: recomputed, not checked`, status: 'skip' });
 
   // Tax (switch estimate only while the managed funds are held)
   if (m.liquid.fundsHeld && d.tax.ingSwitch) {
