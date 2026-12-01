@@ -33,9 +33,11 @@ const ls = {
   },
 };
 
+/** Drops spaces and invisible characters a copy-paste can carry: Google answers invalid_client for any of them. */
+export const cleanClientId = (s: string | undefined) => (s ?? '').replace(/[\s\u00ad\u180e\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]/g, '');
 /** The Google OAuth client id (public by design): set on this device, else from the data file. */
-export const googleClientId = (fromData?: string) => ls.get(CLIENT_KEY).trim() || fromData || '';
-export const setGoogleClientId = (id: string) => ls.set(CLIENT_KEY, id.trim());
+export const googleClientId = (fromData?: string) => cleanClientId(ls.get(CLIENT_KEY)) || cleanClientId(fromData);
+export const setGoogleClientId = (id: string) => ls.set(CLIENT_KEY, cleanClientId(id));
 /** The tracker's spreadsheet id: set on this device, else from the data file. */
 export const trackerSheetId = (fromData?: string) => ls.get(SHEET_KEY).trim() || fromData || '';
 export const setTrackerSheetId = (id: string) => ls.set(SHEET_KEY, sheetIdFrom(id));

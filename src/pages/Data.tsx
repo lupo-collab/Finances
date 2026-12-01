@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../state';
-import { redirectUri, setGoogleClientId, setTrackerSheetId } from '../live';
+import { cleanClientId, redirectUri, setGoogleClientId, setTrackerSheetId } from '../live';
 import { Card, PageTitle } from '../components/ui';
 import { runChecks, summarise } from '../lib/checks';
 import { TAG_SHORT, isSoft } from '../lib/provenance';
@@ -94,7 +94,7 @@ function LiveCard() {
   const errs = live.issues.filter((i) => i.level !== 'info');
   const infos = live.issues.filter((i) => i.level === 'info');
   const src = d.meta.source;
-  const dataClient = d.settings.tracker?.googleClientId ?? '';
+  const dataClient = cleanClientId(d.settings.tracker?.googleClientId);
   const clientOverride = !!live.clientId && !!dataClient && live.clientId !== dataClient;
   return (
     <Card
@@ -120,7 +120,7 @@ function LiveCard() {
       </div>
       {live.clientId && (
         <p className="small muted">
-          Google client in use: <code>…{live.clientId.slice(-36)}</code> ({clientOverride ? 'saved on this device; it overrides the data file' : 'from the data file'}). Sign-in returns to <code>{redirectUri()}</code>.{' '}
+          Google client in use: <code style={{ wordBreak: 'break-all' }}>{live.clientId}</code> ({clientOverride ? 'saved on this device; it overrides the data file' : 'from the data file'}). Sign-in returns to <code>{redirectUri()}</code>.{' '}
           {clientOverride && (
             <button
               className="btn"
