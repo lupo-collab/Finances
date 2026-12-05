@@ -3,12 +3,13 @@ import { useApp } from '../state';
 import { Card, Money, Prov, Seg, Assumptions, PageTitle, Owner } from '../components/ui';
 import { EChart } from '../charts/EChart';
 import { sparkline, fan } from '../charts/options';
-import { usePalette, BUCKET_LABEL, CLASS_LABEL } from '../theme';
+import { usePalette, SPLIT_LABEL, CLASS_LABEL, type Pal } from '../theme';
 import { eur, eurCompact, pct, fmtDate, signed } from '../lib/format';
 import { daysBetween, parseISODate, isClosedStatus } from '../lib/calc/util';
 import { runForecast } from '../lib/calc/forecast';
-import { buildForecastInput, defaultForecastOptions } from '../lib/forecastInputs';
-import { BUCKETS, ASSET_CLASSES } from '../data/schema';
+import { buildForecastInput, defaultForecastOptions, contingentStake } from '../lib/forecastInputs';
+import { ASSET_CLASSES } from '../data/schema';
+import { SPLIT_KEYS, type SplitKey } from '../lib/calc/networth';
 import { Link } from 'react-router-dom';
 
 export function Overview() {
@@ -18,7 +19,8 @@ export function Overview() {
 
   const nw = basis === 'market' ? m.nw.market : m.nw.sheet;
   const ytd = basis === 'market' ? m.nw.ytdMarket : m.nw.ytd;
-  const buckets = basis === 'market' ? m.nw.bucketsMarket : m.nw.buckets;
+  const split = basis === 'market' ? m.nw.splitMarket : m.nw.split;
+  const stake = contingentStake(d);
   const nextMs = [...d.milestones].sort((a, b) => a.date.localeCompare(b.date)).find((x) => daysBetween(today, parseISODate(x.date)) >= 0);
 
   // Forecast (base savings, RSUs excluded by default)
@@ -83,6 +85,20 @@ export function Overview() {
     ],
   };
 
+  const splitColor: Record<SplitKey, keyof Pal> = {
+    etf: 'invested',
+    singleStock: 'singleStock',
+    otherInvested: 'other',
+    stake: 'stake',
+    cash: 'cash',
+    pension: 'pension',
+    realEstate: 'realEstate',
+    receivable: 'receivable',
+  };
+  const splitRows = SPLIT_KEYS.map((k) => ({ k, v: split[k], color: pal[splitColor[k]] }))
+    .filter((r) => Math.abs(r.v) >= 0.5)
+    .sort((a, b) => b.v - a.v);
+
   const donutOption = {
     tooltip: { trigger: 'item', formatter: (p: { name: string; value: number; percent: number }) => `${p.name}<br/><b>${eur(p.value)}</b> (${p.percent.toFixed(1)}%)` },
     series: [
@@ -93,11 +109,11 @@ export function Overview() {
         itemStyle: { borderColor: pal.bg, borderWidth: 2 },
         label: { color: pal.muted, formatter: (p: { name: string; percent: number }) => `${p.name}\n${p.percent.toFixed(0)}%`, fontSize: 11 },
         labelLine: { length: 6, length2: 6 },
-        data: BUCKETS.map((b) => ({ name: BUCKET_LABEL[b], value: buckets[b], itemStyle: { color: pal[b] } })).filter((x) => x.value > 0),
+        data: splitRows.map((r) => ({ name: SPLIT_LABEL[r.k], value: r.v, itemStyle: { color: r.color } })),
       },
     ],
   };
-  const topBucket = BUCKETS.reduce((a, b) => (buckets[b] > buckets[a] ? b : a), BUCKETS[0]);
+  const topSplit = splitRows[0]?.k ?? 'etf';
 
   const trendOption = {
     grid: { left: 56, right: 14, top: 28, bottom: 28 },
@@ -277,12 +293,31 @@ export function Overview() {
           )}
         </Card>
 
-        <Card className="span-5" title={`${BUCKET_LABEL[topBucket]} is your largest bucket`} sub="What I own: net worth by bucket">
+        <Card className="span-5" title={`${SPLIT_LABEL[topSplit]} is your largest part`} sub="What I own: net worth split by type">
           <EChart
             height={260}
             option={donutOption}
-            ariaLabel={`Donut: ${BUCKETS.map((b) => `${BUCKET_LABEL[b]} ${eurCompact(buckets[b])}`).join(', ')}`}
+            ariaLabel={`Donut: ${splitRows.map((r) => `${SPLIT_LABEL[r.k]} ${eurCompact(r.v)}`).join(', ')}`}
           />
+          <div style={{ marginTop: 8 }}>
+            {splitRows.map((r) => (
+              <div key={r.k} className="stat small">
+                <span>
+                  <span aria-hidden style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: r.color, marginRight: 6 }} />
+                  {SPLIT_LABEL[r.k]}
+                  {r.k === 'stake' && stake?.contingentUpsideEUR != null && (
+                    <span className="muted">
+                      {' '}
+                      · up to {eurCompact(stake.contingentUpsideEUR)} if its target is met <Prov src={stake.src} note={stake.note ?? stake.label} />
+                    </span>
+                  )}
+                </span>
+                <span className="num">
+                  <Money v={r.v} src="computed" /> <span className="muted">{pct((r.v / nw) * 100, 0)}</span>
+                </span>
+              </div>
+            ))}
+          </div>
         </Card>
         <Card className="span-7" title={`Net worth up ${eurCompact(ytd.abs)} this year`} sub="Dashed: sheet's own totals (not recomputed). Solid: recomputed from line items (sheet basis).">
           <EChart height={260} option={trendOption} ariaLabel={`Net worth trend from ${eurCompact(d.netWorth.historySheetTotalsOnly[0]?.total ?? 0)} to ${eurCompact(m.nw.sheet)}`} />

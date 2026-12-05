@@ -20,7 +20,7 @@ export const SRC_TAGS = [
 ] as const;
 export type SrcTag = (typeof SRC_TAGS)[number];
 
-export const BUCKETS = ['realEstate', 'invested', 'cash', 'pension', 'receivable'] as const;
+export const BUCKETS = ['realEstate', 'invested', 'stake', 'cash', 'pension', 'receivable'] as const;
 export type Bucket = (typeof BUCKETS)[number];
 
 export const ASSET_CLASSES = ['equity', 'bonds', 'other', 'cash'] as const;

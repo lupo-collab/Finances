@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 // Colour-blind-safe (Okabe–Ito based). One colour per asset class / bucket, used on every chart.
-const KEYS = ['equity','bonds','other','cash','realEstate','pension','invested','receivable','off','text','muted','grid','bg','good','bad'] as const;
+const KEYS = ['equity','bonds','other','cash','realEstate','pension','invested','stake','singleStock','receivable','off','text','muted','grid','bg','good','bad'] as const;
 export type Pal = Record<(typeof KEYS)[number], string>;
 
 export const PALETTE: { light: Pal; dark: Pal } = {
@@ -13,6 +13,8 @@ export const PALETTE: { light: Pal; dark: Pal } = {
     realEstate: '#CC79A7',
     pension: '#D55E00',
     invested: '#6A51A3',
+    stake: '#117733',
+    singleStock: '#882255',
     receivable: '#8C9399',
     off: '#9AA0A6',
     text: '#1d232a',
@@ -30,6 +32,8 @@ export const PALETTE: { light: Pal; dark: Pal } = {
     realEstate: '#E39BC4',
     pension: '#F07B3A',
     invested: '#A592D9',
+    stake: '#4DBB6E',
+    singleStock: '#D46A9A',
     receivable: '#9AA3AB',
     off: '#7d858c',
     text: '#e6eaee',
@@ -60,8 +64,21 @@ export function usePalette(): Pal {
 export const CLASS_LABEL = { equity: 'Equity', bonds: 'Bonds', other: 'Other', cash: 'Cash' } as const;
 export const BUCKET_LABEL = {
   realEstate: 'Real estate',
-  invested: 'Invested',
+  invested: 'Brokerage (ETFs, stocks, crypto)',
+  stake: 'Private stakes',
   cash: 'Cash',
   pension: 'Pension',
+  receivable: 'Receivable',
+} as const;
+
+/** Labels for the net-worth split on the Overview (see `netWorthSplit`). */
+export const SPLIT_LABEL = {
+  etf: 'ETF portfolio',
+  singleStock: 'Single stocks',
+  otherInvested: 'Crypto and private markets',
+  stake: 'Private stakes',
+  cash: 'Cash',
+  pension: 'Pension',
+  realEstate: 'Real estate',
   receivable: 'Receivable',
 } as const;

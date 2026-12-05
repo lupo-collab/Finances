@@ -19,6 +19,8 @@
   --realEstate: #cc79a7;
   --pension: #d55e00;
   --invested: #6a51a3;
+  --stake: #117733;
+  --singleStock: #882255;
   --receivable: #8c9399;
   --radius: 14px;
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
@@ -46,6 +48,8 @@
     --realEstate: #e39bc4;
     --pension: #f07b3a;
     --invested: #a592d9;
+    --stake: #4dbb6e;
+    --singleStock: #d46a9a;
     --receivable: #9aa3ab;
     --shadow: none;
   }
