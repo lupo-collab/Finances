@@ -103,6 +103,8 @@ export function runChecks(d: Finance, tolEUR = 1): Check[] {
     const s = p.split.equity + p.split.bonds;
     out.push({ id: `pension-lt-${p.line}`, label: `${p.label}: equity + bonds split`, expected: '100', actual: String(s), status: Math.abs(s - 100) < 0.005 ? 'pass' : 'warn' });
   }
+  if (!d.fundsOverlapNotes.techApprox.techShareByTickerPct)
+    out.push({ id: 'tech-share', label: 'Tech share per ETF (Portfolio tech exposure)', expected: 'provided', actual: 'not yet provided (only the core ETF and single stocks are counted)', status: 'warn' });
   if (A?.wholeWealth) {
     near('ww-investable', 'Investable wealth (cash above buffer included)', m.targetVals.investable, A.wholeWealth.investable, 0.01);
     near('ww-pen-eq', 'Pension look-through equity', m.pension.equity, A.wholeWealth.pensionEquity, 0.01);
