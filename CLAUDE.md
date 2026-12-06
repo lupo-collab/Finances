@@ -87,6 +87,9 @@ update commits only `public/data.enc.json`; `UPDATE.md` has Luca's monthly steps
   totals, which become the reconciliation anchors: `expectedTotal`, `liquidPortfolio.expected`,
   `statementTotals`, `expectedGaps`, `verifyAnchors.{wholeWealth,singleStock,tracker}`), `setting`
   (Settings tab, `pct` kind = ×100), `account`/`column`/`end` (Holdings, Actions, Milestones tables).
+  `stake` and `term` rows map the Stakes and Stake terms tables (one row per private stake, single stock or
+  employer grant, and its deal terms by key) to `d.stakes`, shown on the Stakes & stocks page; the tab names
+  live only in the map, so a new startup is a new sheet row, not a code change.
   `applyTracker(base, raw)` overlays snapshots (saved ones before the tracker's first date stay), the liquid
   portfolio (Holdings; saved metadata kept by account+ISIN/ticker), settings (provenance kept when unchanged),
   actions and milestones; it never throws (problems go to `issues`) and returns the base on an error.
