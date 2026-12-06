@@ -229,3 +229,51 @@ describe('applyTracker', () => {
     expect(r.issues[0].level).toBe('error');
   });
 });
+
+describe('stakes table', () => {
+  const withStakes = () => {
+    const raw = syntheticRaw();
+    const cols = ['Key|id', 'Name|name', 'Type|type', 'Status|status', 'What I hold|holding', 'Value in net worth (€)|value', 'If it plays out (€)|upside', 'Next event date|nextDate', 'Provisional|provisional', 'Source|src'];
+    raw.tabs.Website.push(
+      ...cols.map((x) => ['stake', 'Stakes', ...x.split('|')]),
+      ['term', 'Stake terms', 'Key', 'stake'],
+      ['term', 'Stake terms', 'Topic', 'topic'],
+      ['term', 'Stake terms', 'Detail', 'detail'],
+    );
+    raw.tabs.Stakes = [
+      ['Stakes'],
+      cols.map((x) => x.split('|')[0]),
+      ['s1', 'Startup One', 'Private stake', 'Held', '2% of founder shares', 1000, 9000, serial('2031-03-31'), 'no', 'estimate: test'],
+      ['s2', 'Employer grant', 'Employer equity', 'Granted', '', 0, 5000, '', 'Yes', 'offer'],
+      ['s3', 'Bad date', 'Private stake', '', '', 'n/a', '', 'soon', '', ''],
+      ['', 'No key', 'Private stake'],
+    ];
+    raw.tabs['Stake terms'] = [
+      ['Key', 'Topic', 'Detail'],
+      ['s1', 'Exit', 'Buyer must buy at a fixed price'],
+      ['s1', 'Leaver', 'Call at fair value'],
+      ['zz', 'Orphan', 'Not linked'],
+    ];
+    return raw;
+  };
+
+  it('reads holdings and their terms, flags bad cells, and merges them', () => {
+    const { d, issues } = applyTracker(syntheticFinance(), withStakes());
+    expect(issues.filter((i) => i.level === 'error')).toEqual([]);
+    const S = d.stakes!;
+    expect(S.map((s) => s.id)).toEqual(['s1', 's2', 's3']);
+    expect(S[0]).toMatchObject({ valueEUR: 1000, upsideEUR: 9000, nextEventDate: '2031-03-31', provisional: false, src: 'estimate: test' });
+    expect(S[0].terms?.map((t) => t.topic)).toEqual(['Exit', 'Leaver']);
+    expect(S[1]).toMatchObject({ provisional: true, valueEUR: 0, nextEventDate: null });
+    expect(S[2]).toMatchObject({ valueEUR: null, src: 'sheet: Stakes' });
+    const warns = issues.filter((i) => i.level === 'warn').map((i) => i.text);
+    expect(warns.some((t) => t.includes('"n/a" is not a number'))).toBe(true);
+    expect(warns.some((t) => t.includes('"soon" is not a date'))).toBe(true);
+    expect(warns.some((t) => t.includes('"zz"'))).toBe(true);
+  });
+
+  it('leaves stakes untouched when the map has no stake rows', () => {
+    const { d } = applyTracker(syntheticFinance(), syntheticRaw());
+    expect(d.stakes).toBeUndefined();
+  });
+});

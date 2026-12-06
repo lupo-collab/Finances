@@ -33,6 +33,32 @@ const lookThrough = z.looseObject({
   note: str.optional(),
 });
 
+/** A private company stake, single stock or employer equity grant, with the terms behind it. */
+export const stakeSchema = z.looseObject({
+  id: str,
+  name: str,
+  type: str,
+  status: str,
+  holding: str.optional(),
+  since: strN.optional(),
+  /** what it counts for in net worth (EUR) */
+  valueEUR: numN,
+  valueBasis: str.optional(),
+  /** what it would be worth if the deal or plan plays out (EUR), not in net worth */
+  upsideEUR: numN.optional(),
+  upsideBasis: str.optional(),
+  costBasisEUR: numN.optional(),
+  nextEvent: str.optional(),
+  nextEventDate: strN.optional(),
+  tax: str.optional(),
+  liquidity: str.optional(),
+  risks: str.optional(),
+  provisional: z.boolean().optional(),
+  src: str,
+  terms: z.array(z.looseObject({ topic: str, detail: str, src: str.optional() })).optional(),
+});
+export type Stake = z.infer<typeof stakeSchema>;
+
 export const positionSchema = z.looseObject({
   account: str,
   ticker: strN.optional(),
@@ -348,6 +374,8 @@ export const financeSchema = z.looseObject({
   }),
   actions: z.array(action),
   milestones: z.array(z.looseObject({ date: str, label: str })),
+  /** Private stakes, single stocks and employer equity, one entry each with its deal terms (tracker 'stake' and 'term' tables). */
+  stakes: z.array(stakeSchema).optional(),
   dataQuality: z.array(z.looseObject({ id: str, text: str })),
   /** Statements for accounts tracked only through sheet snapshots (e.g. pension funds). */
   accountStatements: z

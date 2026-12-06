@@ -13,6 +13,7 @@ import { IDLE_LOCK_MS, type Session } from './session';
 import { Seg } from './components/ui';
 import { Overview } from './pages/Overview';
 import { Portfolio } from './pages/Portfolio';
+import { Stakes } from './pages/Stakes';
 import { Accounts } from './pages/Accounts';
 import { History } from './pages/History';
 import { HomePage } from './pages/Home';
@@ -25,7 +26,8 @@ import { DataPage } from './pages/Data';
 
 const NAV = [
   ['/', 'Overview'],
-  ['/portfolio', 'Portfolio'],
+  ['/portfolio', 'ETF Portfolio'],
+  ['/stakes', 'Stakes & stocks'],
   ['/accounts', 'Accounts'],
   ['/history', 'History'],
   ['/home', 'Home'],
@@ -221,6 +223,7 @@ function Unlocked({ s, lock }: { s: Session; lock: () => void }) {
           <Routes>
             <Route path="/" element={<Overview />} />
             <Route path="/portfolio" element={<Portfolio />} />
+            <Route path="/stakes" element={<Stakes />} />
             <Route path="/accounts" element={<Accounts />} />
             <Route path="/history" element={<History />} />
             <Route path="/home" element={<HomePage />} />

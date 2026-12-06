@@ -2,7 +2,7 @@
 // The sheet's own "Website" tab maps tab rows to the site's keys, so the tracker can change
 // (new rows, new accounts, renamed labels) without code changes. Pure: no DOM, no I/O.
 import { amortisation } from './calc/mortgage';
-import { BUCKETS, parseFinance, type Bucket, type CashLine, type Finance, type Position } from '../data/schema';
+import { BUCKETS, parseFinance, type Bucket, type CashLine, type Finance, type Position, type Stake } from '../data/schema';
 
 export type Cell = string | number | boolean | null | undefined;
 /** One spreadsheet read: tab title → rows of unformatted cell values (dates as serial numbers). */
@@ -123,6 +123,7 @@ export interface TrackerData {
   holdingsDate: string | null;
   actions: Finance['actions'] | null;
   milestones: Finance['milestones'] | null;
+  stakes: Stake[] | null;
   /** labels of numeric Input rows the map doesn't read */
   unread: string[];
 }
@@ -260,6 +261,7 @@ export function readTracker(raw: TrackerRaw, issues: TrackerIssue[] = []): Track
   const hold = readHoldings(raw, map, issues);
   const actions = readActions(raw, map, issues);
   const milestones = readMilestones(raw, map, issues);
+  const stakes = readStakes(raw, map, issues);
   if (hold && hold.date && hold.date !== latest)
     issues.push({ level: 'warn', text: `Holdings is at ${hold.date} but the latest Input date is ${latest}: the liquid portfolio and the net worth are from different dates.` });
 
@@ -270,7 +272,7 @@ export function readTracker(raw: TrackerRaw, issues: TrackerIssue[] = []): Track
     if (sheetNum(r?.[latestCol]) != null) unread.push(txt(r?.[0]));
   });
 
-  return { dates, latest, lines, values, prices, flows, checks, settings, holdings: hold?.rows ?? null, holdingsDate: hold?.date ?? null, actions, milestones, unread };
+  return { dates, latest, lines, values, prices, flows, checks, settings, holdings: hold?.rows ?? null, holdingsDate: hold?.date ?? null, actions, milestones, stakes, unread };
 }
 
 /** Column index from a letter ("B") or a header text found in a row above `row`. */
@@ -399,6 +401,96 @@ function readMilestones(raw: TrackerRaw, map: MapRow[], issues: TrackerIssue[]):
       continue;
     }
     out.push({ date, label });
+  }
+  return out;
+}
+
+/**
+ * Private stakes, single stocks and employer equity: one row per holding on the tab named by the map's 'stake'
+ * rows (column headers), plus its deal terms on the tab named by the 'term' rows (one row per term, linked by key).
+ * New holdings are new rows: no code or map change.
+ */
+export function readStakes(raw: TrackerRaw, map: MapRow[], issues: TrackerIssue[]): Stake[] | null {
+  const cols = map.filter((r) => r.section === 'stake');
+  if (!cols.length) return null;
+  const tabName = cols[0].tab;
+  const rows = raw.tabs[tabName];
+  if (!rows) {
+    issues.push({ level: 'warn', text: `Tab "${tabName}" (stakes and single stocks) is missing.` });
+    return null;
+  }
+  const h = tableHeader(rows, cols);
+  if (!h || h.idx.id == null || h.idx.name == null) {
+    issues.push({ level: 'warn', text: `${tabName}: header row (Key, Name …) not found.` });
+    return null;
+  }
+  const out: Stake[] = [];
+  const seen = new Set<string>();
+  for (let i = h.row + 1; i < rows.length; i++) {
+    const r = rows[i] ?? [];
+    const g = (k: string) => (h.idx[k] != null ? r[h.idx[k]] : undefined);
+    const id = txt(g('id'));
+    const name = txt(g('name'));
+    if (!id || !name) continue;
+    if (seen.has(id)) {
+      issues.push({ level: 'warn', text: `${tabName} row ${i + 1}: key "${id}" is used twice; row skipped.` });
+      continue;
+    }
+    seen.add(id);
+    const opt = (k: string) => txt(g(k)) || undefined;
+    const money = (k: string) => {
+      const c = g(k);
+      const v = sheetNum(c);
+      if (v == null && txt(c) && txt(c) !== '-') issues.push({ level: 'warn', text: `${tabName} ${id}: "${txt(c)}" is not a number.` });
+      return v;
+    };
+    const nextCell = g('nextDate');
+    const nextEventDate = sheetDate(nextCell);
+    if (!nextEventDate && txt(nextCell)) issues.push({ level: 'warn', text: `${tabName} ${id}: next event date "${txt(nextCell)}" is not a date.` });
+    const prov = norm(txt(g('provisional')));
+    out.push({
+      id,
+      name,
+      type: txt(g('type')) || 'Other',
+      status: txt(g('status')),
+      ...(opt('holding') ? { holding: opt('holding') } : {}),
+      since: sheetDate(g('since')) ?? (txt(g('since')) || null),
+      valueEUR: money('value'),
+      ...(opt('valueBasis') ? { valueBasis: opt('valueBasis') } : {}),
+      upsideEUR: money('upside'),
+      ...(opt('upsideBasis') ? { upsideBasis: opt('upsideBasis') } : {}),
+      costBasisEUR: money('costBasis'),
+      ...(opt('nextEvent') ? { nextEvent: opt('nextEvent') } : {}),
+      nextEventDate,
+      ...(opt('tax') ? { tax: opt('tax') } : {}),
+      ...(opt('liquidity') ? { liquidity: opt('liquidity') } : {}),
+      ...(opt('risks') ? { risks: opt('risks') } : {}),
+      provisional: prov === 'yes' || prov === 'true' || prov === 'y',
+      src: txt(g('src')) || `sheet: ${tabName}`,
+      terms: [],
+    });
+  }
+
+  const tcols = map.filter((r) => r.section === 'term');
+  const trows = tcols.length ? raw.tabs[tcols[0].tab] : undefined;
+  if (tcols.length && !trows) issues.push({ level: 'warn', text: `Tab "${tcols[0].tab}" (deal terms) is missing.` });
+  if (trows) {
+    const th = tableHeader(trows, tcols);
+    if (!th || th.idx.stake == null || th.idx.detail == null) issues.push({ level: 'warn', text: `${tcols[0].tab}: header row (Key, Topic, Detail) not found.` });
+    else
+      for (let i = th.row + 1; i < trows.length; i++) {
+        const r = trows[i] ?? [];
+        const g = (k: string) => (th.idx[k] != null ? txt(r[th.idx[k]]) : '');
+        const key = g('stake');
+        const detail = g('detail');
+        if (!key || !detail) continue;
+        const s = out.find((x) => x.id === key);
+        if (!s) {
+          issues.push({ level: 'warn', text: `${tcols[0].tab} row ${i + 1}: key "${key}" is not on ${tabName}.` });
+          continue;
+        }
+        s.terms!.push({ topic: g('topic'), detail, ...(g('src') ? { src: g('src') } : {}) });
+      }
   }
   return out;
 }
@@ -674,6 +766,7 @@ export function applyTracker(base: Finance, raw: TrackerRaw): { d: Finance; issu
 
   if (t.actions?.length) d.actions = t.actions;
   if (t.milestones?.length) d.milestones = t.milestones;
+  if (t.stakes?.length) d.stakes = t.stakes;
   d.settings.tracker = { ...d.settings.tracker, sheetId: raw.sheetId, title };
   if (t.unread.length) issues.push({ level: 'info', text: `Input rows not read by the site (calculated or informational): ${t.unread.join('; ')}.` });
   d.meta.source = { kind: 'tracker', title, sheetDate: t.latest, fetchedAt: raw.fetchedAt, issues: issues.filter((i) => i.level !== 'info').length };
