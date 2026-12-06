@@ -3,7 +3,7 @@ import { annuity, amortisation, totalInterest, interestOverNext, detraction, bal
 import { checkSchedule, cumulative, vestsByYear } from '../src/lib/calc/rsu';
 import { normaliseLookThrough, pieces, classTotals, accountTotals } from '../src/lib/calc/liquid';
 import { gaps, classTargets, investPlan } from '../src/lib/calc/targets';
-import { snapshotTotal, bucketTotals, marketValueTotal, lineChanges, delta } from '../src/lib/calc/networth';
+import { snapshotTotal, bucketTotals, marketValueTotal, lineChanges, delta, netWorthSplit } from '../src/lib/calc/networth';
 import { terCostRange, knownTerCost, bolloOnSecurities, costDrag } from '../src/lib/calc/costs';
 import { switchTaxUpperBound, paybackYears } from '../src/lib/calc/tax';
 import { runForecast, stressTest, type ForecastInput } from '../src/lib/calc/forecast';
@@ -449,5 +449,25 @@ describe('cash reserve', () => {
     expect(m.targetVals.investable).toBeCloseTo(base.targetVals.investable, 9);
     expect(m.plan.total).toBeCloseTo(base.plan.total, 9);
     expect(buildForecastInput(f, m, defaultForecastOptions(f)).input.target.bufferEUR).toBe(f.targets.cashBufferEUR);
+  });
+});
+
+describe('net worth split', () => {
+  it('breaks the brokerage bucket down by position type and ties to the bucket totals', () => {
+    const b = { realEstate: 500, invested: 1000, stake: 50, cash: 100, pension: 200, receivable: 10 };
+    const pos = [
+      { assetClass: 'equity', valueEUR: 600 },
+      { assetClass: 'bonds', valueEUR: 200 },
+      { assetClass: 'equity', subClass: 'singleStock', valueEUR: 100 },
+      { assetClass: 'other', valueEUR: 60 },
+    ] as unknown as Position[];
+    const s = netWorthSplit(b, pos);
+    expect(s.etf).toBe(800);
+    expect(s.singleStock).toBe(100);
+    expect(s.otherInvested).toBe(60);
+    expect(s.cash).toBe(140); // 100 bank cash + 40 left in the brokerage lines
+    expect(s.stake).toBe(50);
+    const total = Object.values(s).reduce((a, x) => a + x, 0);
+    expect(total).toBe(Object.values(b).reduce((a, x) => a + x, 0));
   });
 });

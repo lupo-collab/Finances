@@ -194,6 +194,8 @@ export function buildModel(d: Finance) {
       homeEquity: homeEq,
       buckets: nwc.bucketTotals(latest, catalog),
       bucketsMarket: nwc.bucketTotalsForBasis(latest, catalog, 'market', market),
+      split: nwc.netWorthSplit(nwc.bucketTotals(latest, catalog), positions),
+      splitMarket: nwc.netWorthSplit(nwc.bucketTotalsForBasis(latest, catalog, 'market', market), positions),
       ytd: nwc.delta(nwc.snapshotTotal(ytdBase), nwSheet),
       ytdMarket: nwc.delta(nwc.marketValueTotal(ytdBase, market), nwMarket),
     },
