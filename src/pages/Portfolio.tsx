@@ -200,9 +200,11 @@ export function Portfolio() {
   // Tech exposure (estimate): core ETF × its IT share + other ETFs × their stated tech share + single stocks in full
   const vw = d.fundsOverlapNotes.vwce;
   const techCfg = d.fundsOverlapNotes.techApprox;
+  const techShares = techCfg.techShareByTickerPct ?? {};
+  const techTickers = Object.keys(techShares);
   const techEUR =
     ((L.tickers[core] ?? 0) * vw.itSectorPct) / 100 +
-    Object.entries(techCfg.techShareByTickerPct).reduce((a, [t, s]) => a + ((L.tickers[t] ?? 0) * s) / 100, 0) +
+    Object.entries(techShares).reduce((a, [t, s]) => a + ((L.tickers[t] ?? 0) * s) / 100, 0) +
     L.singleStock;
   const tech = { valueEUR: techEUR, pctOfLiquid: (techEUR / total) * 100, pctOfInvested: (techEUR / (total - L.classes.cash || 1)) * 100, src: techCfg.src, note: techCfg.note };
 
@@ -412,7 +414,10 @@ export function Portfolio() {
             </span>
           </div>
           <div className="stat">
-            <span>Tech share (approx.): {core}'s IT share, {Object.keys(techCfg.techShareByTickerPct).join(', ')} tech share, {ss} in full</span>
+            <span>
+              Tech share (approx.): {core}'s IT share,{' '}
+              {techTickers.length ? `${techTickers.join(', ')} tech share` : 'other ETFs not counted (tech share not yet provided)'}, {ss} in full
+            </span>
             <span className="num muted">
               ≈ {eurCompact(tech.valueEUR)}: {pct(tech.pctOfLiquid, 0)} of liquid, {pct(tech.pctOfInvested, 0)} of invested <Prov src={tech.src} note={tech.note} />
             </span>

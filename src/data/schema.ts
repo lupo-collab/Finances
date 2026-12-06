@@ -237,8 +237,9 @@ export const financeSchema = z.looseObject({
   }),
   fundsOverlapNotes: z.looseObject({
     vwce: z.looseObject({ usPct: num, itSectorPct: num, src: str }),
-    /** tech share per ticker (%) beyond the core ETF, whose share is `vwce.itSectorPct`; single stocks count in full */
-    techApprox: z.looseObject({ techShareByTickerPct: z.record(str, num), src: str, note: str.optional() }),
+    /** tech share per ticker (%) beyond the core ETF, whose share is `vwce.itSectorPct`; single stocks count in full.
+     *  Missing means no other ETF is counted (the Portfolio page and the Data checks say so) rather than a failed unlock. */
+    techApprox: z.looseObject({ techShareByTickerPct: z.record(str, num).optional(), src: str, note: str.optional() }),
     ingDedicatedTech: z.looseObject({ funds: z.array(str), src: str }).optional(),
   }),
   home: z.looseObject({

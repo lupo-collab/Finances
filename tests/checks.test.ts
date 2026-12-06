@@ -77,3 +77,12 @@ describe('realised sale checks', () => {
     expect(cs.find((c) => c.id === 'sale-s1-tax')?.status).toBe('fail');
   });
 });
+
+describe('missing per-ETF tech shares', () => {
+  it('still unlocks, and the checks flag it as a warning', () => {
+    const f = syntheticFinance();
+    delete (f.fundsOverlapNotes.techApprox as { techShareByTickerPct?: unknown }).techShareByTickerPct;
+    expect(() => parseFinance(f)).not.toThrow();
+    expect(runChecks(parseFinance(f)).find((c) => c.id === 'tech-share')?.status).toBe('warn');
+  });
+});
